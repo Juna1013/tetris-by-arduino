@@ -17,11 +17,29 @@ const int BUTTON_PINS[2] = {A5, 13};
 const unsigned long DEBOUNCE_TIME = 20;
 
 const unsigned long FALL_INTERVAL = 1000;
-const int START_X = 3;
+const int START_X = 2;
+
+// ブロックの形
+const int BLOCK_H = 2;
+const int BLOCK_W = 3;
+const bool BLOCKS[][BLOCK_H][BLOCK_W] = {
+    {{1, 1, 1}, {0, 0, 0}},
+    {{1, 0, 0}, {1, 1, 1}},
+    {{0, 1, 0}, {1, 1, 1}},
+    {{0, 0, 1}, {1, 1, 1}},
+    {{1, 1, 0}, {1, 1, 0}},
+    {{1, 0, 0}, {0, 0, 0}},  // 1マス
+    {{1, 1, 0}, {0, 0, 0}},  // 横2マス
+    {{1, 0, 0}, {1, 0, 0}},  // 縦2マス
+    {{1, 0, 0}, {1, 1, 0}},  // L字3マス
+    {{0, 1, 0}, {1, 1, 0}},  // L字3マス（左右逆）
+};
+const int BLOCK_COUNT = sizeof(BLOCKS) / sizeof(BLOCKS[0]);
 
 bool board[SIZE][SIZE];   // 着地したブロック
 bool screen[SIZE][SIZE];  // LEDに表示する内容
 
+int block = 0;  // 今のブロックの種類
 int x = START_X;
 int y = 0;
 unsigned long lastFall = 0;
@@ -39,6 +57,7 @@ void updateButtons() {
             buttonChanged[i] = millis();
             if (state == LOW) {
                 buttonPressed[i] = true;
+                randomSeed(micros());  // 押したタイミングで乱数を変える
             }
         }
     }
@@ -72,14 +91,54 @@ void showFor(unsigned long duration) {
     }
 }
 
-// 着地したブロックと、落下中のブロックをscreenに書き込む
-void drawGame() {
+// 今のブロックを(newX, newY)に置けるか
+bool canPlace(int newX, int newY) {
+    for (int row = 0; row < BLOCK_H; row++) {
+        for (int col = 0; col < BLOCK_W; col++) {
+            if (!BLOCKS[block][row][col]) {
+                continue;
+            }
+            int bx = newX + col;
+            int by = newY + row;
+            if (bx < 0 || bx >= SIZE || by >= SIZE || board[by][bx]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// 今のブロックをtarget（boardかscreen）に書き込む
+void putBlock(bool target[][8]) {
+    for (int row = 0; row < BLOCK_H; row++) {
+        for (int col = 0; col < BLOCK_W; col++) {
+            if (BLOCKS[block][row][col]) {
+                target[y + row][x + col] = true;
+            }
+        }
+    }
+}
+
+// 次のブロックを一番上に出す
+void newBlock() {
+    block = random(BLOCK_COUNT);
+    x = START_X;
+    y = 0;
+}
+
+// 着地したブロックをscreenに書き込む
+void drawBoard() {
     for (int row = 0; row < SIZE; row++) {
         for (int col = 0; col < SIZE; col++) {
             screen[row][col] = board[row][col];
         }
     }
-    screen[y][x] = true;
+}
+
+// 着地したブロックと、落下中のブロックをscreenに書き込む
+void drawGame() {
+    drawBoard();
+    putBlock(screen);
 }
 
 bool isLineFull(int row) {
@@ -128,20 +187,21 @@ void gameOver() {
 
 // 1マス落下させる。落下できなければ着地させる
 void fall() {
-    if (y < SIZE - 1 && !board[y + 1][x]) {
+    if (canPlace(x, y + 1)) {
         y++;
         return;
     }
 
-    board[y][x] = true;
-    if (isLineFull(y)) {
-        clearLine(y);
+    putBlock(board);
+    for (int row = 0; row < SIZE; row++) {
+        if (isLineFull(row)) {
+            drawBoard();
+            clearLine(row);
+        }
     }
 
-    // 次のブロックを一番上に出す
-    x = START_X;
-    y = 0;
-    if (board[y][x]) {
+    newBlock();
+    if (!canPlace(x, y)) {
         gameOver();
     }
 }
@@ -156,13 +216,14 @@ void setup() {
     for (int i = 0; i < 2; i++) {
         pinMode(BUTTON_PINS[i], INPUT_PULLUP);
     }
+    newBlock();
     lastFall = millis();
 }
 
 void loop() {
-    if (wasPressed(LEFT) && x > 0 && !board[y][x - 1]) {
+    if (wasPressed(LEFT) && canPlace(x - 1, y)) {
         x--;
-    } else if (wasPressed(RIGHT) && x < SIZE - 1 && !board[y][x + 1]) {
+    } else if (wasPressed(RIGHT) && canPlace(x + 1, y)) {
         x++;
     }
 
