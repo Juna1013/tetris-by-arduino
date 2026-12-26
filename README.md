@@ -1,5 +1,7 @@
 # Tetris by Arduino 🎮
 
+![ブレッドボード上に組み立てたテトリス。LED マトリクスにゲームオーバーの × 印が表示されている](./images/photo.jpg)
+
 Tetris by Arduino は、Arduino Uno と 8×8 の LED マトリクス、スイッチ 2 個で遊べる小さなテトリスです。外部ライブラリは使っていません。
 
 ## How to play 🕹️
