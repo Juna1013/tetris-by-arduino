@@ -1,10 +1,3 @@
-void setup() {
-    pinMode(LED_BUILTIN, OUTPUT);
-}
-
-void loop() {
-    digitalWrite(LED_BUILTIN, HIGH);
-    delay(1000);
-    digitalWrite(LED_BUILTIN, LOW);
-    delay(1000);
-}
+// このファイルは消さないでください（コードは main.ino に書きます）。
+// Arduino のビルドには、フォルダ名と同じ名前の .ino ファイルが必要です。
+// 同じフォルダの .ino は自動で結合されるため、ここに setup() / loop() は書きません。
